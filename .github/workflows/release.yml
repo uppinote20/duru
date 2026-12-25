@@ -87,36 +87,15 @@ jobs:
             ${{ env.BINARY_NAME }}-${{ matrix.target }}.${{ matrix.archive }}
             ${{ env.BINARY_NAME }}-${{ matrix.target }}.${{ matrix.archive }}.sha256
 
+  # The logic is shared: https://github.com/uppinote20/release-notes. Fix it there, not here.
   release:
     needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@v5
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Publish release with artifacts
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          # Check for existing draft release (created by release-drafter)
-          draft_tag=$(gh release list --json tagName,isDraft -q '.[] | select(.isDraft) | .tagName' | head -1)
-
-          if [ -n "$draft_tag" ]; then
-            # Upload assets to existing draft, update tag/title, and publish
-            gh release upload "$draft_tag" artifacts/* --clobber
-            gh release edit "$draft_tag" --tag "$TAG" --title "$TAG" --draft=false
-          else
-            # No draft exists — create and publish directly
-            gh release create "$TAG" artifacts/* --title "$TAG" --generate-notes
-          fi
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: uppinote20/release-notes/.github/workflows/publish.yml@v1
+    with:
+      artifacts: duru-*
 
   update-homebrew:
     needs: release
